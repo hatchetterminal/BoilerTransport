@@ -64,6 +64,7 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
   const location = useLocation();
   const scrollRef = useRef(null);
   const appliedDefaultPermit = useRef(false);
+  const appliedPermitShortcut = useRef(null);
 
   useEffect(() => {
     tabScrollRefs.parking = scrollRef;
@@ -74,6 +75,9 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
 
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const selectedLotId = params.get('lot');
+  const favoritesShortcut = params.get('favorites');
+  const viewShortcut = params.get('view');
+  const permitShortcut = params.get('permit');
   const { data: lots = [], isLoading, isError, error, refetch } = useParkingLots();
 
   const lotsWithEventStatus = useMemo(
@@ -92,6 +96,27 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
   );
 
   useEffect(() => {
+    if (favoritesShortcut === '1' || favoritesShortcut === '0') {
+      setFavoritesOnly(favoritesShortcut === '1');
+    }
+  }, [favoritesShortcut]);
+
+  useEffect(() => {
+    if (viewShortcut === 'list' || viewShortcut === 'map') setViewMode(viewShortcut);
+  }, [viewShortcut]);
+
+  useEffect(() => {
+    if (permitShortcut !== null) {
+      // Wait for the inventory before validating a permit from a Profile shortcut.
+      if (permitShortcut !== 'all' && isLoading) return;
+      if (permitShortcut === 'all' || allPermits.includes(permitShortcut)) {
+        if (appliedPermitShortcut.current !== permitShortcut) setPermitFilter(permitShortcut);
+        appliedPermitShortcut.current = permitShortcut;
+        appliedDefaultPermit.current = true;
+        return;
+      }
+    }
+    appliedPermitShortcut.current = null;
     if (
       !appliedDefaultPermit.current &&
       preferences?.default_permit &&
@@ -100,7 +125,7 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
       setPermitFilter(preferences.default_permit);
       appliedDefaultPermit.current = true;
     }
-  }, [allPermits, preferences?.default_permit]);
+  }, [allPermits, isLoading, permitShortcut, preferences?.default_permit]);
 
   const categoryCounts = useMemo(
     () =>
@@ -141,17 +166,20 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
 
   const setSelectedLot = useCallback(
     (lot, { replace = false } = {}) => {
-      if (lot) navigate(`/parking?lot=${encodeURIComponent(lot.id)}`, { replace });
-      else navigate('/parking', { replace });
+      const nextParams = new URLSearchParams(location.search);
+      if (lot) nextParams.set('lot', lot.id);
+      else nextParams.delete('lot');
+      const nextSearch = nextParams.toString();
+      navigate(`/parking${nextSearch ? `?${nextSearch}` : ''}`, { replace });
     },
-    [navigate],
+    [location.search, navigate],
   );
 
   useEffect(() => {
-    if (!isLoading && selectedLotId && !visibleLots.some((lot) => lot.id === selectedLotId)) {
+    if (!isLoading && !isError && selectedLotId && !selectedLot) {
       setSelectedLot(null, { replace: true });
     }
-  }, [isLoading, selectedLotId, setSelectedLot, visibleLots]);
+  }, [isError, isLoading, selectedLot, selectedLotId, setSelectedLot]);
 
   const toggleLotFavorite = (lotId) => toggleFavorite('favorite_lots', lotId);
 
@@ -205,7 +233,7 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
     PARKING_SORT_OPTIONS.find((option) => option.value === sortBy)?.label || 'Recommended';
 
   return (
-    <div className="flex h-[calc(100dvh-180px)] min-h-[500px] flex-col">
+    <div className="flex h-full min-h-[500px] flex-col">
       <section className="space-y-3 px-4 pb-3 pt-2" aria-label="Parking search and filters">
         <SearchBar
           value={searchQuery}

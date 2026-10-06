@@ -186,7 +186,7 @@ export default function EventsTab({ activeEvent }) {
   };
 
   return (
-    <div className="px-4 py-3 pb-24 overflow-y-auto h-[calc(100vh-150px)]">
+    <div className="h-full overflow-y-auto px-4 pt-3 pb-6">
       {isLoading ? (
         <LoadingState message="Loading events…" />
       ) : isError ? (

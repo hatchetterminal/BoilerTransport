@@ -15,7 +15,7 @@ const ApplicationRoutes = () => {
       <Route path="/privacy" element={<PrivacyPolicyPage />} />
       <Route path="/support" element={<SupportPage />} />
       <Route path="/about" element={<AboutPage />} />
-      {['/', '/Home', ...APP_TAB_IDS.map((tab) => `/${tab}`)].map((path) => (
+      {['/', '/Home', '/profile/settings', ...APP_TAB_IDS.map((tab) => `/${tab}`)].map((path) => (
         <Route
           key={path}
           path={path}

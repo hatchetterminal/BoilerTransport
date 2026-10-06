@@ -13,8 +13,8 @@ function PageShell({ title, eyebrow, children }) {
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Button asChild variant="ghost" size="icon" aria-label="Back to profile">
-            <Link to="/profile">
+          <Button asChild variant="ghost" size="icon" aria-label="Back to settings">
+            <Link to="/profile/settings">
               <ArrowLeft className="w-5 h-5" aria-hidden="true" />
             </Link>
           </Button>
@@ -173,7 +173,7 @@ export function SupportPage() {
 
       <Section title="Privacy and data controls">
         <p>
-          Review how data is handled or return to Profile to remove the preferences saved on this
+          Review how data is handled or return to Settings to remove the preferences saved on this
           device.
         </p>
         <Button asChild variant="outline" className="w-full">

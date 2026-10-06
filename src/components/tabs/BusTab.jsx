@@ -35,6 +35,13 @@ export default function BusTab({ preferences, toggleFavorite }) {
   // Selected route via URL search param ?route=<id>
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const selectedRouteId = params.get('route');
+  const favoritesShortcut = params.get('favorites');
+
+  useEffect(() => {
+    if (favoritesShortcut === '1' || favoritesShortcut === '0') {
+      setShowFavoritesOnly(favoritesShortcut === '1');
+    }
+  }, [favoritesShortcut]);
 
   const {
     data: routes = [],
@@ -53,15 +60,17 @@ export default function BusTab({ preferences, toggleFavorite }) {
 
   const selectedRoute = routes.find((r) => r.id === selectedRouteId) || null;
   const setSelectedRoute = (route) => {
-    if (route) {
-      navigate(`/bus?route=${encodeURIComponent(route.id)}`, { replace: false });
-    } else {
-      navigate('/bus', { replace: false });
-    }
+    const nextParams = new URLSearchParams(location.search);
+    if (route) nextParams.set('route', route.id);
+    else nextParams.delete('route');
+    const nextSearch = nextParams.toString();
+    navigate(`/bus${nextSearch ? `?${nextSearch}` : ''}`, { replace: false });
   };
 
   // Filter routes
   const favoriteIds = preferences?.favorite_routes || [];
+  const showDelayAlerts =
+    preferences?.notifications_enabled !== false && preferences?.bus_delay_alerts !== false;
   const filteredRoutes = routes.filter((route) => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
     const matchesSearch =
@@ -78,7 +87,7 @@ export default function BusTab({ preferences, toggleFavorite }) {
   const toggleRouteFavorite = (routeId) => toggleFavorite('favorite_routes', routeId);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-180px)]">
+    <div className="flex h-full flex-col">
       {/* Search & Filters */}
       <div className="px-4 py-3 space-y-3">
         <SearchBar
@@ -142,7 +151,12 @@ export default function BusTab({ preferences, toggleFavorite }) {
             }}
           />
         ) : viewMode === 'map' ? (
-          <BusMap routes={routes} buses={buses} selectedRoute={selectedRoute} />
+          <BusMap
+            routes={routes}
+            buses={buses}
+            selectedRoute={selectedRoute}
+            showDelayAlerts={showDelayAlerts}
+          />
         ) : (
           <PullToRefresh
             onRefresh={async () => {
@@ -192,6 +206,7 @@ export default function BusTab({ preferences, toggleFavorite }) {
                     <ArrivalCountdown
                       arrivals={buildArrivalsForRoute(selectedRoute, buses)}
                       routeColor={selectedRoute.color}
+                      showDelayAlerts={showDelayAlerts}
                     />
                   </motion.div>
                 )}
@@ -216,6 +231,7 @@ export default function BusTab({ preferences, toggleFavorite }) {
                           onSelect={setSelectedRoute}
                           isFavorite={true}
                           onToggleFavorite={() => toggleRouteFavorite(route.id)}
+                          showDelayAlerts={showDelayAlerts}
                         />
                       ))}
                   </div>
@@ -233,6 +249,7 @@ export default function BusTab({ preferences, toggleFavorite }) {
                     onSelect={setSelectedRoute}
                     isFavorite={favoriteIds.includes(route.id)}
                     onToggleFavorite={() => toggleRouteFavorite(route.id)}
+                    showDelayAlerts={showDelayAlerts}
                   />
                 ))}
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Car, Bus, Calendar, User } from 'lucide-react';
 import { getActiveTabFromPath } from '@/lib/tabs';
@@ -18,60 +18,61 @@ export default function BottomNav() {
   const navigate = useNavigate();
   const location = useLocation();
   const activeTab = getActiveTabFromPath(location.pathname);
+  const reducedMotion = useReducedMotion();
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-[1100] select-none">
-      <div
-        className="bg-card/90 backdrop-blur-xl border-t border-border px-4 pt-2"
-        style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
-      >
-        <div className="flex items-center justify-around max-w-md mx-auto">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
+    <div className="bottom-nav-shell">
+      <nav className="bottom-nav-glass" aria-label="Main navigation">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
 
-            return (
-              <button
-                type="button"
-                key={tab.id}
-                onClick={() => {
-                  if (activeTab === tab.id) {
-                    // scroll to top if already on this tab
-                    const ref = tabScrollRefs[tab.id];
-                    if (ref?.current) ref.current.scrollTo({ top: 0, behavior: 'smooth' });
-                  } else {
-                    navigate(`/${tab.id}`);
+          return (
+            <button
+              type="button"
+              key={tab.id}
+              onClick={() => {
+                if (activeTab === tab.id) {
+                  if (tab.id === 'profile' && location.pathname.startsWith('/profile/')) {
+                    navigate('/profile');
+                    return;
                   }
-                }}
-                className="relative flex flex-col items-center py-2 px-4 min-w-[64px] select-none"
-                aria-current={isActive ? 'page' : undefined}
-                aria-label={`${tab.label}${isActive ? ', current section' : ''}`}
-              >
-                {isActive && (
-                  <motion.div
-                    layoutId="activeTab"
-                    className="absolute -top-1 w-12 h-1 bg-[#CEB888] rounded-full"
-                    transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                  />
-                )}
-                <Icon
-                  className={`w-6 h-6 transition-colors ${
-                    isActive ? 'text-[#CEB888]' : 'text-muted-foreground'
-                  }`}
+                  // scroll to top if already on this tab
+                  const ref = tabScrollRefs[tab.id];
+                  if (ref?.current) {
+                    ref.current.scrollTo({
+                      top: 0,
+                      behavior: reducedMotion ? 'instant' : 'smooth',
+                    });
+                  }
+                } else {
+                  navigate(`/${tab.id}`);
+                }
+              }}
+              className="bottom-nav-tab"
+              data-active={isActive}
+              aria-current={isActive ? 'page' : undefined}
+              aria-label={`${tab.label}${isActive ? ', current section' : ''}`}
+            >
+              {isActive && (
+                <motion.div
+                  layoutId="activeTab"
+                  className="bottom-nav-selection"
                   aria-hidden="true"
+                  initial={false}
+                  transition={
+                    reducedMotion
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 420, damping: 34 }
+                  }
                 />
-                <span
-                  className={`text-xs mt-1 font-medium transition-colors ${
-                    isActive ? 'text-foreground' : 'text-muted-foreground'
-                  }`}
-                >
-                  {tab.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+              )}
+              <Icon className="bottom-nav-icon" aria-hidden="true" />
+              <span className="bottom-nav-label">{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

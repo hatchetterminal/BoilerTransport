@@ -101,7 +101,7 @@ const createBusMarkerElement = (bus, route) => {
   return marker;
 };
 
-const createBusPopupContent = (bus, route) => {
+const createBusPopupContent = (bus, route, showDelayAlerts) => {
   const busLabel = bus.bus_id || bus.id || 'Unknown';
   const content = document.createElement('section');
   content.className = 'min-w-[190px] p-1 text-foreground';
@@ -135,7 +135,9 @@ const createBusPopupContent = (bus, route) => {
       content,
       'span',
       delayText,
-      'mt-2 inline-flex rounded-md bg-red-600 px-2 py-0.5 text-xs font-medium text-white',
+      `mt-2 inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${
+        showDelayAlerts ? 'bg-red-600 text-white' : 'bg-muted text-muted-foreground'
+      }`,
     );
   }
 
@@ -158,7 +160,7 @@ const removeMarkers = (markers) => {
   });
 };
 
-export default function BusMap({ routes, buses, selectedRoute }) {
+export default function BusMap({ routes, buses, selectedRoute, showDelayAlerts = true }) {
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
@@ -252,7 +254,7 @@ export default function BusMap({ routes, buses, selectedRoute }) {
         closeOnClick: true,
         maxWidth: '300px',
         offset: 22,
-      }).setDOMContent(createBusPopupContent(bus, route));
+      }).setDOMContent(createBusPopupContent(bus, route, showDelayAlerts));
 
       const marker = new maplibregl.Marker({
         element: createBusMarkerElement(bus, route),
@@ -272,7 +274,7 @@ export default function BusMap({ routes, buses, selectedRoute }) {
         markersRef.current = [];
       }
     };
-  }, [busList, routesById, routesToDisplay]);
+  }, [busList, routesById, routesToDisplay, showDelayAlerts]);
 
   useEffect(() => {
     const map = mapRef.current;

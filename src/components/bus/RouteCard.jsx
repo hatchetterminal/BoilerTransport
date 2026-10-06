@@ -10,9 +10,10 @@ export default function RouteCard({
   onSelect,
   isFavorite,
   onToggleFavorite,
+  showDelayAlerts = true,
 }) {
   const routeBuses = buses.filter((b) => b.route_id === route.id);
-  const hasDelay = routeBuses.some((b) => b.is_delayed);
+  const hasDelay = showDelayAlerts && routeBuses.some((b) => b.is_delayed);
   const nextArrival =
     routeBuses.length > 0 ? Math.min(...routeBuses.map((b) => b.eta_minutes ?? 999)) : null;
 

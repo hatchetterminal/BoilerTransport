@@ -2,7 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Badge } from '@/components/ui/badge';
 import { Bus, AlertTriangle, Wifi } from 'lucide-react';
 
-export default function ArrivalCountdown({ arrivals, routeColor }) {
+export default function ArrivalCountdown({ arrivals, routeColor, showDelayAlerts = true }) {
   if (!arrivals || arrivals.length === 0) {
     return (
       <div className="p-6 text-center text-muted-foreground">
@@ -71,7 +71,7 @@ export default function ArrivalCountdown({ arrivals, routeColor }) {
                   </span>
                 </div>
 
-                {arrival.is_delayed && (
+                {showDelayAlerts && arrival.is_delayed && (
                   <Badge
                     variant={idx === 0 ? 'outline' : 'destructive'}
                     className={`text-xs mt-1 ${idx === 0 ? 'border-white/30 text-white' : ''}`}
