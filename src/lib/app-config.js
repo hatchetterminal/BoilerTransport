@@ -1,3 +1,6 @@
+import { DEFAULT_SUPPORT_EMAIL } from './contact.js';
+import { DEFAULT_DATA_SOURCE_NAME, DEFAULT_DATA_SOURCE_URL } from './public-config.js';
+
 const clean = (value) => String(value || '').trim();
 
 export const APP_CONFIG = Object.freeze({
@@ -7,10 +10,9 @@ export const APP_CONFIG = Object.freeze({
   supportUrl: clean(import.meta.env.VITE_SUPPORT_URL) || '/support',
   privacyPolicyUrl: clean(import.meta.env.VITE_PRIVACY_POLICY_URL) || '/privacy',
   legalName: clean(import.meta.env.VITE_LEGAL_NAME) || 'Boiler Transport',
-  dataSourceName: clean(import.meta.env.VITE_DATA_SOURCE_NAME) || 'bundled reference data',
-  dataSourceUrl: clean(import.meta.env.VITE_DATA_SOURCE_URL),
+  dataSourceName: clean(import.meta.env.VITE_DATA_SOURCE_NAME) || DEFAULT_DATA_SOURCE_NAME,
+  dataSourceUrl: clean(import.meta.env.VITE_DATA_SOURCE_URL) || DEFAULT_DATA_SOURCE_URL,
   universityAffiliated: clean(import.meta.env.VITE_UNIVERSITY_AFFILIATED).toLowerCase() === 'true',
 });
 
 export const isExternalUrl = (value) => /^https?:\/\//i.test(value || '');
-import { DEFAULT_SUPPORT_EMAIL } from './contact.js';

@@ -1,11 +1,15 @@
+import { hasCoordinates } from './coordinates.js';
+
 export const decorateLotsForEvent = (lots, activeEvent) => {
   const restrictedLots = new Set(activeEvent?.restricted_lots || []);
   const closedLots = new Set(activeEvent?.closed_lots || []);
+  const advisories = activeEvent?.parking?.garage_advisories || {};
 
   return lots.map((lot) => ({
     ...lot,
-    event_restricted: restrictedLots.has(lot.code),
+    event_restricted: restrictedLots.has(lot.code) || Boolean(advisories[lot.code]),
     closed: closedLots.has(lot.code),
+    event_notes: advisories[lot.code] || lot.event_notes,
   }));
 };
 
@@ -41,6 +45,7 @@ export const normalizeErrorMessage = (error, fallback = 'Unable to load data') =
 };
 
 export const getDistanceInMiles = (from, to) => {
+  if (!hasCoordinates(from) || !hasCoordinates(to)) return null;
   const fromLat = Number(from?.latitude);
   const fromLng = Number(from?.longitude);
   const toLat = Number(to?.latitude);

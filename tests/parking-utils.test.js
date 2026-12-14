@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 
 import {
   filterParkingLots,
+  PARKING_SORT_OPTIONS,
+  PARKING_CATEGORY_OPTIONS,
   formatParkingDistance,
   getParkingCategories,
   getParkingFacilityLabel,
@@ -146,4 +148,19 @@ test('street map features retain their facility label and unreported availabilit
   assert.equal(feature.properties.facility, 'Street parking');
   assert.equal(feature.properties.status, 'unknown');
   assert.deepEqual(feature.geometry.coordinates, [-86.918, 40.425]);
+});
+
+test('filters do not promise occupancy or event admission', () => {
+  assert.equal(
+    PARKING_SORT_OPTIONS.some((o) => o.value === 'availability'),
+    false,
+  );
+  assert.equal(
+    PARKING_CATEGORY_OPTIONS.some((o) => o.value === 'event'),
+    false,
+  );
+  assert.deepEqual(
+    getParkingCategories({ facility_type: 'garage', event_notes: 'Restrictions apply' }),
+    ['garage'],
+  );
 });

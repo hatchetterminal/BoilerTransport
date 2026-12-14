@@ -5,6 +5,7 @@ import { CAMPUS_MAP_CENTER, MAP_STYLE_URL } from '@/lib/map-config';
 import { parkingAreasToGeoJSON } from '@/lib/parking-geometry';
 import { hasParkingCoordinates, parkingLotsToGeoJSON } from '@/lib/parking-utils';
 
+const CAMPUS_ZOOM = 13.3;
 const LOT_SOURCE_ID = 'parking-lots';
 const LOT_HALO_LAYER_ID = 'parking-lot-halos';
 const LOT_LAYER_ID = 'parking-lot-points';
@@ -17,7 +18,7 @@ const AREA_LAYER_ID = 'parking-area-fill';
 
 const emptyFeatureCollection = () => ({ type: 'FeatureCollection', features: [] });
 
-function fitMapToLots(map, lots, userLocation, animate = true) {
+function fitMapToLots(map, lots, userLocation) {
   const bounds = new maplibregl.LngLatBounds();
   lots.filter(hasParkingCoordinates).forEach((lot) => {
     bounds.extend([Number(lot.longitude), Number(lot.latitude)]);
@@ -31,18 +32,27 @@ function fitMapToLots(map, lots, userLocation, animate = true) {
   const southWest = bounds.getSouthWest();
   const isSinglePoint = northEast.lng === southWest.lng && northEast.lat === southWest.lat;
   if (isSinglePoint) {
-    map.easeTo({ center: northEast, zoom: 16, duration: animate ? 450 : 0 });
+    map.easeTo({ center: northEast, zoom: 16, duration: 450 });
     return;
   }
 
   map.fitBounds(bounds, {
     padding: { top: 56, right: 44, bottom: 72, left: 44 },
     maxZoom: 15.8,
-    duration: animate ? 500 : 0,
+    duration: 500,
   });
 }
 
 function addParkingLayers(map, lotData, userData, areaData) {
+  // Reuse the style's own glyph set. MapLibre's fallback font URL can return 404.
+  const font = map
+    .getStyle()
+    .layers.find(
+      (layer) =>
+        layer.type === 'symbol' &&
+        typeof layer.layout?.['text-font']?.[0] === 'string' &&
+        layer.layout['text-font'][0].includes('Regular'),
+    )?.layout['text-font'] ?? ['Noto Sans Regular'];
   map.addSource(AREA_SOURCE_ID, { type: 'geojson', data: areaData });
   map.addLayer({
     id: AREA_LAYER_ID,
@@ -110,6 +120,7 @@ function addParkingLayers(map, lotData, userData, areaData) {
     minzoom: 14.4,
     filter: ['!', ['has', 'point_count']],
     layout: {
+      'text-font': font,
       'text-field': ['get', 'code'],
       'text-size': 10,
       'text-offset': [0, 1.55],
@@ -144,6 +155,7 @@ function addParkingLayers(map, lotData, userData, areaData) {
     source: LOT_SOURCE_ID,
     filter: ['has', 'point_count'],
     layout: {
+      'text-font': font,
       'text-field': ['get', 'point_count_abbreviated'],
       'text-size': 12,
     },
@@ -176,6 +188,7 @@ function addParkingLayers(map, lotData, userData, areaData) {
 
 export default function ParkingMap({
   lots,
+  campusView,
   selectedLot,
   onSelectLot,
   eventMode,
@@ -185,7 +198,6 @@ export default function ParkingMap({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const lotsRef = useRef(lots);
-  const userLocationRef = useRef(userLocation);
   const onSelectLotRef = useRef(onSelectLot);
   const latestLotDataRef = useRef(emptyFeatureCollection());
   const latestUserDataRef = useRef(emptyFeatureCollection());
@@ -227,17 +239,18 @@ export default function ParkingMap({
 
   const boundsKey = useMemo(
     () =>
-      lots
-        .filter(hasParkingCoordinates)
-        .map((lot) => lot.id)
-        .sort()
-        .join('|'),
-    [lots],
+      campusView
+        ? 'campus'
+        : lots
+            .filter(hasParkingCoordinates)
+            .map((lot) => lot.id)
+            .sort()
+            .join('|'),
+    [lots, campusView],
   );
 
   useEffect(() => {
     lotsRef.current = lots;
-    userLocationRef.current = userLocation;
     onSelectLotRef.current = onSelectLot;
     latestLotDataRef.current = lotData;
     latestUserDataRef.current = userData;
@@ -247,16 +260,22 @@ export default function ParkingMap({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return undefined;
 
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: MAP_STYLE_URL,
-      center: CAMPUS_MAP_CENTER,
-      zoom: 14.2,
-      attributionControl: true,
-      maxPitch: 45,
-      touchPitch: false,
-      cooperativeGestures: false,
-    });
+    let map;
+    try {
+      map = new maplibregl.Map({
+        container: containerRef.current,
+        style: MAP_STYLE_URL,
+        center: CAMPUS_MAP_CENTER,
+        zoom: CAMPUS_ZOOM,
+        attributionControl: true,
+        maxPitch: 45,
+        touchPitch: false,
+        cooperativeGestures: false,
+      });
+    } catch {
+      setMapError('The map is unavailable on this device. Use the List view to browse parking.');
+      return undefined;
+    }
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
@@ -269,7 +288,6 @@ export default function ParkingMap({
       );
       setIsMapReady(true);
       setMapError('');
-      fitMapToLots(map, lotsRef.current, userLocationRef.current, false);
 
       const selectFeature = (event) => {
         const id = event.features?.[0]?.properties?.id;
@@ -337,9 +355,17 @@ export default function ParkingMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapReady || selectedLot || boundsKey === previousBoundsKeyRef.current) return;
-    fitMapToLots(map, lots, userLocation);
+    if (campusView) {
+      map.easeTo({
+        center: CAMPUS_MAP_CENTER,
+        zoom: CAMPUS_ZOOM,
+        duration: previousBoundsKeyRef.current ? 450 : 0,
+      });
+    } else {
+      fitMapToLots(map, lots, userLocation);
+    }
     previousBoundsKeyRef.current = boundsKey;
-  }, [boundsKey, isMapReady, lots, selectedLot, userLocation]);
+  }, [boundsKey, campusView, isMapReady, lots, selectedLot, userLocation]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -352,13 +378,13 @@ export default function ParkingMap({
   }, [isMapReady, selectedLot]);
 
   return (
-    <div className="relative h-full min-h-[280px] w-full overflow-hidden rounded-3xl border border-border bg-muted shadow-sm">
+    <div className="relative h-full min-h-[190px] w-full overflow-hidden rounded-3xl border border-border bg-muted shadow-sm">
       <div ref={containerRef} className="h-full w-full" aria-label="Interactive parking map" />
 
       {!isMapReady && !mapError && (
         <div className="absolute inset-0 flex items-center justify-center bg-muted/90 text-sm font-medium text-muted-foreground">
           <Layers3 className="mr-2 h-5 w-5 animate-pulse" aria-hidden="true" />
-          Loading vector map…
+          Loading map…
         </div>
       )}
 
@@ -371,25 +397,16 @@ export default function ParkingMap({
         </div>
       )}
 
-      <div className="absolute bottom-7 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-2 overflow-x-auto rounded-2xl border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur">
-        {(lots.some((lot) => lot.availability_pattern)
-          ? [
-              { color: '#16a34a', label: 'Open' },
-              { color: '#d97706', label: 'Limited' },
-              { color: '#dc2626', label: 'Full' },
-              ...(eventMode ? [{ color: '#7e22ce', label: 'Restricted' }] : []),
-            ]
-          : [
-              { color: '#2563eb', label: 'Mapped parking area' },
-              { color: '#6b7280', label: 'Availability unreported' },
-            ]
-        ).map(({ color, label }) => (
-          <div key={label} className="flex flex-shrink-0 items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
-            <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
-          </div>
-        ))}
-      </div>
+      {!mapError && (
+        <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-4rem)] rounded-xl border bg-card/95 px-2 py-2 text-xs font-medium shadow-sm">
+          {lots.length} mapped {lots.length === 1 ? 'area' : 'areas'} · No live counts
+        </div>
+      )}
+      {eventMode && lots.some((lot) => lot.event_restricted || lot.closed) && (
+        <div className="absolute bottom-16 left-3 flex items-center gap-2 rounded-xl bg-card px-3 py-2 text-xs">
+          <span className="h-2.5 w-2.5 rounded-full bg-purple-700" /> Event restrictions
+        </div>
+      )}
     </div>
   );
 }

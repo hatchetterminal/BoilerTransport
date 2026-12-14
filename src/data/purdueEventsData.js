@@ -3,7 +3,7 @@ import { campusDate, upcomingCampusEvents } from '../lib/event-utils.js';
 
 export const EVENT_PARKING_URL = 'https://www.purdue.edu/operations/parking/home/event-parking/';
 export const eventsMetadata = source;
-export const parkingRulesVerifiedOn = '2026-09-06';
+export const parkingRulesVerifiedOn = '2026-12-14';
 
 const signs =
   'Lots and permit-only streets near Ross-Ade, Mackey and Mollenkopf have posted removal times. Follow each location’s signs; vehicles left after the posted time may be relocated.';
@@ -53,8 +53,8 @@ export function parkingForEvent(event) {
       rules: [
         garageRule,
         mens
-          ? 'Athletics lots A, AA, C, F, G, H, J, K, M, N, P, Q, R, U, Y, Z and FB Staff, plus stadium ramps and the north plaza, have restrictions. J lot relocation starts at 7 a.m.; other lots follow posted times.'
-          : 'Athletics lots A, C, F, G, P, R, U and Y, plus stadium ramps and the north plaza, have restrictions at posted times.',
+          ? 'Lot J relocations begin at 7 a.m. Check posted times for lots A, C, F, G, H (upper and lower), K, N, P, Q, R, U, Y, Z and FB Staff, plus the Ross-Ade ramps and north plaza.'
+          : 'Check posted times for lots A, C, F, G, P, R and U, plus the Ross-Ade ramps and north plaza.',
         signs,
       ],
       alternatives:

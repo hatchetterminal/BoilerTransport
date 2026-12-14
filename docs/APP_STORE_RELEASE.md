@@ -2,6 +2,8 @@
 
 This project contains a native iOS app built around the React/Vite experience. The web and iPhone versions use the same feature code and bundled transportation reference data.
 
+The item-by-item status as of October 29, 2026 is recorded in [the release audit](APP_STORE_AUDIT_2026-10-29.md). The app is not yet cleared for submission.
+
 ## Already implemented
 
 - Capacitor 8 iOS project with iOS 15 as the minimum supported version
@@ -11,7 +13,10 @@ This project contains a native iOS app built around the React/Vite experience. T
 - Native location permission and nearby-parking sorting
 - MapLibre map rendering with an OpenFreeMap/OpenStreetMap default style
 - Apple Maps directions on iOS
-- Device-local favorites, permit, and in-app alert preferences
+- Device-local favorites, saved parking area, permit, and in-app alert preferences
+- Walk-back directions to a saved parking area without retaining GPS coordinates
+- Verified campus route reference with official Flexigo and CityBus links
+- Offline and old-snapshot notices, map fallback, recovery screen, and accessible notification dialog
 - In-app Privacy Policy, Support, About, data-source, map-source, and affiliation disclosures
 - A local Remove Saved App Data control
 - iOS privacy manifest and export-compliance declaration
@@ -44,16 +49,15 @@ Removing the SDK from this repository does not erase data already stored by the 
 ## Production commands
 
 ```sh
-npm install
-npm run lint
-npm run typecheck
-npm test
+npm ci
+npm run check
+npm audit --omit=dev
 npm run release:check
 npm run ios:sync
 npm run ios:open
 ```
 
-`npm run release:check` intentionally fails until production URLs, Xcode, and Apple signing are configured.
+`npm run release:check` validates production URL syntax, operator configuration, versions, native property lists, signing configuration, and the Xcode/SDK versions. It also blocks snapshots last verified more than 30 days ago, a project release policy rather than an Apple rule. It does not certify URL reachability, data rights, SDK privacy reports, or device behavior. A passing result is only a local configuration check.
 
 Rerun `npm audit --omit=dev` before release and resolve relevant production advisories without forcing an untested breaking upgrade.
 
@@ -67,15 +71,15 @@ Rerun `npm audit --omit=dev` before release and resolve relevant production advi
 - Export-compliance questionnaire
 - Pricing and availability
 - iPhone screenshots showing Parking, Nearby Parking, Bus, Events, and Profile
-- Review contact details and review notes explaining that transportation data is bundled reference data rather than a live campus feed
+- Review contact details and review notes explaining bundled parking/events, reference transit routes, device-only saved parking, and external operator tracking
 
 ## Privacy inventory
 
-| Data                                            | Sent to the app operator                                                                           | Tracking               | Purpose            |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------- | ------------------ |
-| Favorites, permit, and in-app alert preferences | No; stored on the device                                                                           | No                     | App functionality  |
-| Current location                                | No; processed on the device for the active session                                                 | No                     | Nearby parking     |
-| Map style and tile requests                     | No application backend; the map provider receives standard network information and requested tiles | No tracking by the app | Displaying the map |
+| Data                                                                | Sent to the app operator                                                                           | Tracking               | Purpose            |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------- | ------------------ |
+| Favorites, saved area ID/time, permit, and in-app alert preferences | No; stored on the device                                                                           | No                     | App functionality  |
+| Current location                                                    | No; processed on the device for the active session                                                 | No                     | Nearby parking     |
+| Map style and tile requests                                         | No application backend; the map provider receives standard network information and requested tiles | No tracking by the app | Displaying the map |
 
 MapLibre GL JS renders maps locally. The default style and tiles are served by OpenFreeMap using OpenStreetMap contributor data. If a user opens directions, Apple Maps or Google Maps processes that request under its own privacy terms. Confirm the current policies of every configured map provider before release.
 
@@ -84,9 +88,13 @@ MapLibre GL JS renders maps locally. The default style and tiles are served by O
 - Fresh install, legacy local-preference migration, preference changes, data removal, and reinstall
 - Location denied, allowed, later revoked, and inaccurate-location cases
 - Map style unavailable, individual tile failures, airplane mode, and weak service
-- Empty and filtered parking results, bundled event notices, bus routes, and directions
+- Empty and filtered parking results, bundled event notices, reference bus routes, official tracking links, saved parking, and directions
 - VoiceOver navigation, Dynamic Type, reduced motion, color contrast, and keyboard focus
 - iPhone SE-sized screen and a current large-screen iPhone
 - All external links, Apple Maps directions, privacy URL, support email, map attribution, and data-source link
 
 Before uploading, verify Apple's current Xcode, SDK, privacy-manifest, and submission requirements in the official App Store documentation.
+
+## Current Apple build requirements
+
+Apple requires Xcode 26 or later and an iOS 26 SDK or later for App Store uploads as of April 28, 2026. Recheck [upcoming requirements](https://developer.apple.com/news/upcoming-requirements/) before the actual upload. The local toolchain checked October 29 is Xcode 27.1 with iOS SDK 27.1.

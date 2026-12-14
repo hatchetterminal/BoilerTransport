@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import {
   Bell,
-  BellOff,
   CalendarDays,
   ChevronRight,
   FileText,
@@ -116,19 +115,10 @@ export default function ProfileSettings({
               disabled={isSavingPreferences || !preferences.notifications_enabled}
               onCheckedChange={(value) => updatePreferences({ event_alerts: value })}
             />
-            <SettingToggle
-              icon={BellOff}
-              iconClassName="bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-300"
-              title="Bus Delay Alerts"
-              description="Highlight delayed buses in the app"
-              checked={preferences.bus_delay_alerts}
-              disabled={isSavingPreferences || !preferences.notifications_enabled}
-              onCheckedChange={(value) => updatePreferences({ bus_delay_alerts: value })}
-            />
           </Card>
           {!preferences.notifications_enabled && (
             <p className="mt-2 px-1 text-xs text-muted-foreground">
-              Turn on Notifications to use event and bus delay alerts.
+              Turn on Notifications to use event alerts.
             </p>
           )}
         </section>
@@ -150,7 +140,8 @@ export default function ProfileSettings({
           </h2>
           <Card className="p-4">
             <p className="text-sm text-muted-foreground mb-4">
-              Favorites, appearance, permit, and alert preferences are saved on this device.
+              Favorites, saved parking area, appearance, permit, and alert preferences are saved on
+              this device.
             </p>
             <AlertDialog>
               <AlertDialogTrigger asChild>
@@ -167,8 +158,8 @@ export default function ProfileSettings({
                 <AlertDialogHeader>
                   <AlertDialogTitle>Remove Boiler Transport Data?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    This removes the favorites, appearance, permit, and alert preferences saved by
-                    Boiler Transport on this device.
+                    This removes the favorites, saved parking area, appearance, permit, and alert
+                    preferences saved by Boiler Transport on this device.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

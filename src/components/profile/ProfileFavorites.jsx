@@ -166,7 +166,7 @@ function FavoritePanel({ kind, query, items, isSavingPreferences, onRemove }) {
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
                   {isParking
                     ? `${item.code || 'Parking'} · ${getParkingFacilityLabel(item)}`
-                    : `Sample route${item.frequency_minutes ? ` · Every ${item.frequency_minutes} min` : ''}`}
+                    : `Weekdays · ${item.service_hours}`}
                 </p>
               </div>
             </Link>

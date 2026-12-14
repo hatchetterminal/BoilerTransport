@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { directionsUrl } from './coordinates.js';
 
 export const isNativeApp = () => Capacitor.isNativePlatform();
 export const isIOSApp = () => Capacitor.getPlatform() === 'ios';
@@ -16,17 +17,9 @@ export async function openExternalUrl(url) {
   return Boolean(opened);
 }
 
-export async function openDirections(latitude, longitude, label = 'Destination') {
-  const lat = Number(latitude);
-  const lng = Number(longitude);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
-
-  const destination = `${lat},${lng}`;
-  const url = isIOSApp()
-    ? `https://maps.apple.com/?daddr=${encodeURIComponent(destination)}&dirflg=d&q=${encodeURIComponent(label)}`
-    : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
-
-  return openExternalUrl(url);
+export async function openDirections(latitude, longitude, label = 'Destination', mode = 'driving') {
+  const url = directionsUrl(latitude, longitude, label, Capacitor.getPlatform(), mode);
+  return url ? openExternalUrl(url) : false;
 }
 
 export async function getCurrentCoordinates() {

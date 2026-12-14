@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Bell, AlertTriangle, Settings } from 'lucide-react';
@@ -27,6 +27,7 @@ export default function Home() {
   const [dismissedEventId, setDismissedEventId] = useState(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const notificationTriggerRef = useRef(null);
   const activeTab = getActiveTabFromPath(location.pathname);
   const isProfile = activeTab === 'profile';
   const isSettings = location.pathname.replace(/\/$/, '') === '/profile/settings';
@@ -42,7 +43,7 @@ export default function Home() {
 
   const { data: events = [] } = useActiveCampusEvents();
 
-  const activeEvent = events.find((e) => e.id !== dismissedEventId);
+  const activeEvent = events[0];
   const eventMode = !!activeEvent;
 
   const preferencesState = usePreferences();
@@ -94,7 +95,7 @@ export default function Home() {
               </h1>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              {eventMode && !isProfile && (
+              {eventMode && activeTab === 'parking' && (
                 <Badge className="bg-[#CEB888] text-neutral-900 hover:bg-[#B8A06E]">
                   <AlertTriangle className="w-3 h-3 mr-1" />
                   Event Mode
@@ -105,6 +106,7 @@ export default function Home() {
                 onClick={() => setNotifOpen((o) => !o)}
                 className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={`Notifications, ${unreadNotifCount} unread`}
+                ref={notificationTriggerRef}
                 aria-expanded={notifOpen}
               >
                 <Bell className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
@@ -145,9 +147,9 @@ export default function Home() {
       <main style={{ paddingTop: 'calc(72px + env(safe-area-inset-top))' }} className="app-main">
         {!isProfile && (
           <div className="max-h-[40%] shrink-0 overflow-y-auto">
-            <AppStatusBanner />
+            <AppStatusBanner tab={activeTab} />
             {/* Event Banner */}
-            {activeEvent && activeTab !== 'events' && (
+            {activeEvent && activeEvent.id !== dismissedEventId && activeTab === 'parking' && (
               <div className="px-4 py-3">
                 <EventBanner
                   event={activeEvent}
@@ -179,6 +181,7 @@ export default function Home() {
 
       {/* Notification Center */}
       <NotificationCenter
+        triggerRef={notificationTriggerRef}
         isOpen={notifOpen}
         onClose={() => setNotifOpen(false)}
         onUnreadCountChange={setUnreadNotifCount}

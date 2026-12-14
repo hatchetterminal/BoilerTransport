@@ -10,7 +10,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Car,
-  Clock,
   AlertTriangle,
   Star,
   Navigation,
@@ -20,12 +19,8 @@ import {
   MapPin,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { getAvailabilityStatus } from '@/lib/transport-utils';
-import {
-  getAvailabilityMeta,
-  getParkingCategories,
-  getParkingFacilityLabel,
-} from '@/lib/parking-utils';
+import { toast } from 'sonner';
+import { getParkingCategories, getParkingFacilityLabel } from '@/lib/parking-utils';
 import { isNativeApp, openDirections, openExternalUrl } from '@/lib/native-platform';
 
 export default function LotDetailSheet({
@@ -34,31 +29,14 @@ export default function LotDetailSheet({
   onClose,
   isFavorite,
   onToggleFavorite,
+  isSavingPreferences,
+  isParkedHere,
+  onParkHere,
   eventMode,
 }) {
   if (!lot) return null;
 
-  const currentHour = new Date().getHours();
-  const availability = getAvailabilityMeta(lot, currentHour);
   const parkingCategories = getParkingCategories(lot);
-  const hasAvailabilityPattern = Object.keys(lot.availability_pattern || {}).length > 0;
-
-  // Generate hourly forecast
-  const getHourlyForecast = () => {
-    const forecast = [];
-    for (let i = 0; i < 6; i++) {
-      const hour = (currentHour + i) % 24;
-      const status = getAvailabilityStatus(lot, hour);
-      forecast.push({
-        hour:
-          hour === 0 ? '12am' : hour < 12 ? `${hour}am` : hour === 12 ? '12pm' : `${hour - 12}pm`,
-        status,
-        isCurrent: i === 0,
-      });
-    }
-    return forecast;
-  };
-
   return (
     <Sheet
       open={isOpen}
@@ -88,7 +66,9 @@ export default function LotDetailSheet({
                     </Badge>
                   )}
                 </div>
-                <SheetTitle className="text-2xl font-bold text-foreground">{lot.name}</SheetTitle>
+                <SheetTitle className="text-left text-xl font-bold text-foreground">
+                  {lot.name}
+                </SheetTitle>
                 <SheetDescription className="sr-only">
                   Parking status, restrictions, permit rules, and directions for {lot.name}.
                 </SheetDescription>
@@ -115,36 +95,6 @@ export default function LotDetailSheet({
             className="flex-1 overflow-y-auto bg-card px-6 py-5 space-y-6"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
-            {/* Current Status */}
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className={`p-4 rounded-2xl border ${availability.badgeClass}`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div
-                    className="h-4 w-4 rounded-full"
-                    style={{ backgroundColor: availability.color }}
-                  />
-                  <div>
-                    <div className="font-semibold">{availability.label}</div>
-                    <div className="text-sm opacity-75">
-                      {availability.status === 'unknown'
-                        ? 'Availability is not reported'
-                        : hasAvailabilityPattern
-                          ? 'Typical time-of-day estimate'
-                          : 'See current restrictions below'}
-                    </div>
-                    {lot.total_spaces > 0 && (
-                      <div className="text-sm opacity-75">~{lot.total_spaces} total spaces</div>
-                    )}
-                  </div>
-                </div>
-                <Car className="w-8 h-8 opacity-50" />
-              </div>
-            </motion.div>
-
             {/* Event Restrictions */}
             {eventMode && (lot.event_restricted || lot.closed) && (
               <motion.div
@@ -189,41 +139,6 @@ export default function LotDetailSheet({
               </div>
             )}
 
-            {/* Typical Availability */}
-            {hasAvailabilityPattern && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.15 }}
-              >
-                <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-muted-foreground" />
-                  Typical availability
-                </h3>
-                <p className="mb-3 text-xs text-muted-foreground">
-                  This pattern is guidance, not a live count of open spaces.
-                </p>
-                <div className="flex gap-2 overflow-x-auto pb-2">
-                  {getHourlyForecast().map((item, idx) => (
-                    <div
-                      key={idx}
-                      className={`flex-shrink-0 w-14 py-3 rounded-xl text-center ${
-                        item.isCurrent ? 'bg-gray-900 text-white' : 'bg-muted'
-                      }`}
-                    >
-                      <div className="text-xs font-medium mb-2">
-                        {item.isCurrent ? 'Now' : item.hour}
-                      </div>
-                      <div
-                        className="mx-auto h-3 w-3 rounded-full"
-                        style={{ backgroundColor: getAvailabilityMeta(item.status).color }}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            )}
-
             {/* Permits Required */}
             {(lot.required_permits?.length > 0 || lot.permit_notes) && (
               <motion.div
@@ -233,7 +148,7 @@ export default function LotDetailSheet({
               >
                 <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
                   <Shield className="w-4 h-4 text-muted-foreground" />
-                  Required Permits
+                  Permits and access
                 </h3>
                 <div className="flex flex-wrap gap-2">
                   {(lot.required_permits || []).map((permit) => (
@@ -275,6 +190,9 @@ export default function LotDetailSheet({
               </motion.div>
             )}
 
+            <p className="text-xs text-muted-foreground">
+              Live space availability is not reported. Check posted signs before parking.
+            </p>
             {(lot.source_url || lot.verified_on) && (
               <div className="border-t border-border pt-4 text-xs text-muted-foreground">
                 {lot.source_url && (
@@ -323,10 +241,24 @@ export default function LotDetailSheet({
           </div>
 
           {/* Footer Actions */}
-          <div className="px-6 py-4 border-t border-border bg-card">
+          <div className="px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-border bg-card">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSavingPreferences || isParkedHere}
+              className="w-full min-h-11 mb-2"
+              onClick={onParkHere}
+            >
+              <Car className="h-4 w-4 mr-2" aria-hidden="true" />
+              {isParkedHere ? 'Saved as your parking area' : 'I parked here'}
+            </Button>
             <Button
               className="w-full h-14 bg-[#CEB888] hover:bg-[#B8A06E] text-neutral-900 font-semibold rounded-xl text-base"
-              onClick={() => void openDirections(lot.latitude, lot.longitude, lot.name)}
+              onClick={() =>
+                void openDirections(lot.latitude, lot.longitude, lot.name).catch(() =>
+                  toast.error('Directions could not be opened'),
+                )
+              }
               disabled={
                 !Number.isFinite(Number(lot.latitude)) || !Number.isFinite(Number(lot.longitude))
               }

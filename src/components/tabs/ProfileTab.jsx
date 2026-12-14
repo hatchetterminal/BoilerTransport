@@ -12,7 +12,7 @@ import {
 import { tabScrollRefs } from '../common/BottomNav';
 import ProfileFavorites from '../profile/ProfileFavorites';
 
-const PERMIT_TYPES = ['A', 'B', 'C', 'Student Garage', 'Residence Hall', 'Visitor/Paid', 'Value'];
+import { parkingPermitTypes } from '@/data/purdueParkingData';
 
 export default function ProfileTab({
   preferences,
@@ -23,7 +23,7 @@ export default function ProfileTab({
 }) {
   const scrollRef = useRef(null);
   const defaultPermit = preferences.default_permit || '';
-  const hasCurrentPermit = PERMIT_TYPES.includes(defaultPermit);
+  const hasCurrentPermit = parkingPermitTypes.includes(defaultPermit);
 
   useEffect(() => {
     tabScrollRefs.profile = scrollRef;
@@ -46,8 +46,10 @@ export default function ProfileTab({
           <UserRound className="h-6 w-6 text-foreground" />
         </div>
         <div className="min-w-0">
-          <h2 className="text-xl font-bold text-foreground">Your Profile</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Your campus, your shortcuts.</p>
+          <h2 className="text-xl font-bold text-foreground">Profile</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Permit and favorites on this device
+          </p>
         </div>
       </div>
 
@@ -61,10 +63,10 @@ export default function ProfileTab({
                 </div>
                 <div>
                   <h3 id="profile-permit-label" className="font-semibold text-foreground">
-                    Your Parking Permit
+                    Parking permit
                   </h3>
                   <p id="profile-permit-help" className="text-xs text-muted-foreground">
-                    Your default parking filter
+                    Applied when you open Parking
                   </p>
                 </div>
               </div>
@@ -88,7 +90,7 @@ export default function ProfileTab({
                   {defaultPermit && !hasCurrentPermit && (
                     <SelectItem value={defaultPermit}>{defaultPermit} (saved)</SelectItem>
                   )}
-                  {PERMIT_TYPES.map((permit) => (
+                  {parkingPermitTypes.map((permit) => (
                     <SelectItem key={permit} value={permit}>
                       {permit}
                     </SelectItem>
@@ -122,14 +124,10 @@ export default function ProfileTab({
           className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left text-sm text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Settings2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="flex-1">App Settings</span>
+          <span className="flex-1">App settings</span>
           <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
         </button>
       </div>
-
-      <p className="mt-3 px-1 text-center text-xs leading-relaxed text-muted-foreground">
-        Your permit and favorites stay on this device.
-      </p>
     </div>
   );
 }

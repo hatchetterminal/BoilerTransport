@@ -1,10 +1,19 @@
 import source from './purdueParkingSource.js';
+import { campusDate } from '../lib/event-utils.js';
 import { parkingAreaPoint } from '../lib/parking-geometry.js';
 
 const STUDENT_POLICY = 'https://www.purdue.edu/operations/parking/home/permits/students/';
 const STAFF_POLICY = 'https://www.purdue.edu/operations/parking/home/permits/faculty-staff/';
 const signNote =
   'Use only the marked spaces for your permit. Posted restrictions, reserved spaces and event closures take precedence.';
+
+// Purdue assigns these two locations by semester. No break assignment is inferred.
+export function graduateAssignment(date = campusDate()) {
+  if (date >= '2026-08-24' && date <= '2026-12-19') return 'PGH';
+  if (date >= '2027-01-11' && date <= '2027-05-08') return 'Discovery Park Lot 2';
+  return null;
+}
+const assignment = graduateAssignment();
 
 const permitNames = {
   A: ['A'],
@@ -120,8 +129,11 @@ function makeArea(feature) {
     permitNotes = `Value permits are assigned to either the airport east gravel lot or 2550 Northwestern Avenue. Use your assigned location only. ${signNote}`;
   } else if (['M', 'GGPP'].includes(p.LOT_PERM)) {
     permitNotes = `Paid parking; follow the payment method and time limits displayed at the space. ${signNote}`;
+  } else if (p.LOT_PERM === 'SCG' && p.LotName === 'Discovery Park Lot 2') {
+    if (assignment !== p.LotName) permits.length = 0;
+    permitNotes = `South Campus Graduate assignment for spring 2027 only. Check your assignment and posted restrictions before parking here.`;
   } else if (p.LOT_PERM === 'SCG') {
-    permitNotes = `South Campus Graduate permit area on the August 2026 campus map. Follow your assigned location and current semester instructions. ${signNote}`;
+    permitNotes = `South Campus Graduate permit area. Follow your assigned location and current semester instructions. ${signNote}`;
   }
   const isStandard = ['A', 'AB', 'ABC'].includes(p.LOT_PERM);
   const timeRules = isStandard
@@ -134,7 +146,7 @@ function makeArea(feature) {
       ]
     : [];
   return {
-    id: `purdue-parking-${p.FID}`,
+    id: `purdue-parking-${feature.stable_id ?? p.FID}`,
     name: readableLocation(feature),
     code: p.LOT_NUMB ? `Area ${p.LOT_NUMB}` : p.LotName || 'Parking',
     aliases: [p.LotName, p.LotDesc, p.LotMapShee, p.LOT_PERM].filter(Boolean),
@@ -165,7 +177,7 @@ const garageDefinitions = [
     prefix: 'PGH',
     code: 'PGH',
     id: 'lot-harrison-street-garage',
-    permits: ['A', 'South Campus Graduate', 'Visitor/Paid'],
+    permits: ['A', ...(assignment === 'PGH' ? ['South Campus Graduate'] : []), 'Visitor/Paid'],
   },
   { prefix: 'PGNW', code: 'PGNW', id: 'lot-northwestern-garage', permits: ['A', 'Student Garage'] },
   {
@@ -187,7 +199,10 @@ const garageDefinitions = [
 // Purdue/PRF parking remains in scope; blank ownership fields are not interpreted
 // as city parking or as evidence that ordinary campus permits grant access.
 const excludedFeatures = source.features.filter(
-  (f) => f.properties.Owner === 'WL' || /^(y|yes)$/i.test(f.properties.NotALot),
+  (f) =>
+    f.properties.Owner === 'WL' ||
+    /^(y|yes)$/i.test(f.properties.NotALot) ||
+    !f.properties.LOT_PERM,
 );
 const features = source.features.filter((f) => !excludedFeatures.includes(f));
 const garages = garageDefinitions.map((definition) => {
@@ -198,7 +213,7 @@ const garages = garageDefinitions.map((definition) => {
   if (!ground) throw new Error(`Missing official garage footprint: ${definition.code}`);
   const building = source.garage_buildings.find((b) => b.code === definition.code);
   const lot = makeArea(ground);
-  let note = `Use only the spaces designated for your permit. Student Garage permits are valid only in the garage assigned to the holder. ${signNote}`;
+  let note = `Student Garage permits apply only to your assigned garage. ${signNote}`;
   if (definition.code === 'PGG' || definition.code === 'PGH') {
     note =
       'Paid visitor parking or an eligible A permit with gated access. Student A, monthly A and daily A permits do not include gated access. Follow the entry system and posted restrictions.';
@@ -263,6 +278,9 @@ for (const matches of duplicateNames.values()) {
 }
 
 export const purdueParkingLots = [...garages, ...areas];
+export const parkingPermitTypes = [
+  ...new Set(purdueParkingLots.flatMap((lot) => lot.required_permits)),
+].sort((a, b) => a.localeCompare(b));
 export const parkingInventoryMetadata = Object.freeze({
   source_url: source.source_url,
   source_updated: source.source_updated,
@@ -271,7 +289,12 @@ export const parkingInventoryMetadata = Object.freeze({
   included_source_record_count: features.length,
   excluded_records: excludedFeatures.map((f) => ({
     id: f.properties.FID,
-    reason: f.properties.Owner === 'WL' ? 'City of West Lafayette' : 'Marked not a lot',
+    reason:
+      f.properties.Owner === 'WL'
+        ? 'City of West Lafayette'
+        : !f.properties.LOT_PERM
+          ? 'Unclassified polygon without a lot name, type or permit'
+          : 'Marked not a lot',
   })),
   garage_count: garages.length,
   street_count: areas.filter((lot) => lot.facility_type === 'street').length,

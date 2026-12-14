@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import previous from '../src/data/purdueParkingSource.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -68,13 +69,39 @@ const knownPermits = new Set([
 ]);
 const roundCoordinates = (value) =>
   Array.isArray(value) ? value.map(roundCoordinates) : Number(value.toFixed(7));
+// ArcGIS renumbers FIDs. Match exact footprints or require a reviewed mapping.
+const idsByGeometry = new Map(
+  previous.features.map((f) => [JSON.stringify(f.geometry), f.stable_id ?? f.id]),
+);
+const reviewIndex = process.argv.indexOf('--reviewed-ids');
+const reviewed =
+  reviewIndex < 0 ? {} : JSON.parse(await fs.readFile(process.argv[reviewIndex + 1], 'utf8'));
+const usedIds = new Set();
 const features = parking.features.map((feature) => {
-  if (!knownPermits.has(feature.properties.LOT_PERM))
+  const blank = ['LOT_PERM', 'LotName', 'LotDesc', 'PTYPE', 'LotMapShee', 'Owner', 'Control'].every(
+    (key) => !feature.properties[key]?.trim(),
+  );
+  if (!blank && !knownPermits.has(feature.properties.LOT_PERM))
     throw new Error(`Review new permit code: ${feature.properties.LOT_PERM}`);
   if (!['Polygon', 'MultiPolygon'].includes(feature.geometry?.type))
     throw new Error(`Review geometry: ${feature.id}`);
+  const geometry = {
+    type: feature.geometry.type,
+    coordinates: roundCoordinates(feature.geometry.coordinates),
+  };
+  // Garage IDs come from their building codes. Floor footprints can coincide.
+  let stable_id;
+  if (!/^Garage/.test(feature.properties.PTYPE)) {
+    stable_id = idsByGeometry.get(JSON.stringify(geometry)) ?? reviewed[feature.id];
+    if (!Number.isSafeInteger(stable_id) || stable_id <= 0 || usedIds.has(stable_id))
+      throw new Error(
+        `Review changed footprint for FID ${feature.id} and supply --reviewed-ids JSON`,
+      );
+    usedIds.add(stable_id);
+  }
   return {
     id: feature.id,
+    stable_id,
     properties: Object.fromEntries(
       fields.map((key) => [
         key,
@@ -83,10 +110,7 @@ const features = parking.features.map((feature) => {
           : feature.properties[key],
       ]),
     ),
-    geometry: {
-      type: feature.geometry.type,
-      coordinates: roundCoordinates(feature.geometry.coordinates),
-    },
+    geometry,
   };
 });
 const text = features.map((f) => `${f.properties.LotName} ${f.properties.LotDesc}`).join(' ');

@@ -45,7 +45,7 @@ function Section({ title, children }) {
 export function PrivacyPolicyPage() {
   return (
     <PageShell title="Privacy Policy" eyebrow="Your data">
-      <p className="text-xs text-muted-foreground">Effective August 14, 2026</p>
+      <p className="text-xs text-muted-foreground">Effective October 29, 2026</p>
 
       <Section title="Overview">
         <p>
@@ -58,11 +58,13 @@ export function PrivacyPolicyPage() {
       <Section title="Information processed">
         <ul className="list-disc pl-5 space-y-1">
           <li>
-            Favorites, permit selection, and in-app alert preferences that you save on your device.
+            Favorites, saved parking area, appearance, permit selection, and in-app alert
+            preferences that you save on your device.
           </li>
           <li>
             Your approximate or precise location only after permission, used on your device to find
-            nearby parking.
+            nearby parking. A saved parking area contains only the selected area ID and save time,
+            never your GPS coordinates.
           </li>
           <li>
             Standard network information and requested map tiles handled by the map provider when
@@ -90,15 +92,17 @@ export function PrivacyPolicyPage() {
           MapLibre GL JS renders the map in the app. The default map style and tiles are provided by
           OpenFreeMap, using map data from OpenStreetMap contributors. Those services receive the
           network information and tile requests needed to display the map. If you open directions,
-          Apple Maps or Google Maps handles that request under its own privacy terms.
+          Apple Maps or Google Maps handles that request under its own privacy terms. Official
+          transit websites also follow their own privacy policies when opened.
         </p>
       </Section>
 
       <Section title="Retention and deletion">
         <p>
-          Preferences remain in local storage on your device until you choose Remove Saved App Data,
-          clear the app or browser storage, or uninstall the app. Boiler Transport does not maintain
-          a remote account or server-side preference record for you.
+          Preferences and your saved parking area remain in local storage on your device until you
+          choose Remove Saved App Data, clear the app or browser storage, or uninstall the app.
+          Boiler Transport does not maintain a remote account or server-side preference record for
+          you.
         </p>
       </Section>
 
@@ -193,15 +197,17 @@ export function AboutPage() {
       <Section title="One transportation companion">
         <p>
           Boiler Transport brings parking guidance, bus information, event restrictions, favorites,
-          alerts, and directions into one mobile experience.
+          in-app event notices, and directions into one mobile experience.
         </p>
       </Section>
 
       <Section title="Data source">
         <p>
-          Transportation information is provided by {APP_CONFIG.dataSourceName}. The bundled
-          availability, bus, and event details are reference estimates, not a live campus feed.
-          Always follow posted signs and official transportation or public-safety instructions.
+          Transportation information is provided by {APP_CONFIG.dataSourceName}. Parking areas and
+          event schedules are bundled reference records. Space availability is not reported. Campus
+          transit routes are reference information with links to official tracking; no live feed is
+          connected. Always follow posted signs and official transportation or public-safety
+          instructions.
         </p>
         {APP_CONFIG.dataSourceUrl && (
           <Button

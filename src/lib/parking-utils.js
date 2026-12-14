@@ -1,8 +1,8 @@
 import { getAvailabilityStatus, getDistanceInMiles } from './transport-utils.js';
+import { hasCoordinates as hasParkingCoordinates } from './coordinates.js';
 
 const RESIDENTIAL_PERMIT_PATTERN = /\b(residence|residential|hawkins|grad house|purdue village)\b/i;
 const VISITOR_PERMIT_PATTERN = /(visitor|guest|paid)/i;
-const EVENT_PERMIT_PATTERN = /event/i;
 
 export const PARKING_CATEGORY_OPTIONS = Object.freeze([
   { value: 'all', label: 'All parking' },
@@ -11,13 +11,11 @@ export const PARKING_CATEGORY_OPTIONS = Object.freeze([
   { value: 'street', label: 'Street parking' },
   { value: 'visitor', label: 'Visitor / paid' },
   { value: 'residential', label: 'Residential' },
-  { value: 'event', label: 'Event parking' },
 ]);
 
 export const PARKING_SORT_OPTIONS = Object.freeze([
   { value: 'recommended', label: 'Recommended' },
   { value: 'distance', label: 'Nearest' },
-  { value: 'availability', label: 'Availability' },
   { value: 'name', label: 'Name A–Z' },
 ]);
 
@@ -82,14 +80,6 @@ export function getParkingCategories(lot) {
   if (accessTypes.includes('residential') || RESIDENTIAL_PERMIT_PATTERN.test(permitText)) {
     categories.add('residential');
   }
-  if (
-    accessTypes.includes('event') ||
-    EVENT_PERMIT_PATTERN.test(permitText) ||
-    Boolean(lot?.event_notes)
-  ) {
-    categories.add('event');
-  }
-
   return [...categories];
 }
 
@@ -172,7 +162,6 @@ export function sortParkingLots(
 
   return decorated.sort((a, b) => {
     if (sortBy === 'distance') return byDistance(a, b) || byAvailability(a, b) || byName(a, b);
-    if (sortBy === 'availability') return byAvailability(a, b) || byDistance(a, b) || byName(a, b);
     if (sortBy === 'name') return byName(a, b);
 
     const favoriteDifference = Number(favorites.has(b.id)) - Number(favorites.has(a.id));
@@ -186,8 +175,7 @@ export const formatParkingDistance = (distanceMiles) => {
   return `${distanceMiles.toFixed(1)} mi`;
 };
 
-export const hasParkingCoordinates = (lot) =>
-  Number.isFinite(Number(lot?.latitude)) && Number.isFinite(Number(lot?.longitude));
+export { hasParkingCoordinates };
 
 export function parkingLotsToGeoJSON(
   lots,

@@ -94,6 +94,12 @@ export default function EventBanner({ event, isExpanded, onToggle, onDismiss }) 
               >
                 <div className="px-4 pb-4 pt-2 space-y-4 border-t border-white/20">
                   {/* Time */}
+                  <p className="text-sm text-white/90">
+                    {event.parking?.summary || 'Check current game-day parking guidance.'}
+                  </p>
+                  <p className="text-xs text-white/80">
+                    Calendar-day advisory. This does not confirm a live game or a closure right now.
+                  </p>
                   <div className="flex items-center gap-2 text-white/90">
                     <Clock className="w-4 h-4" />
                     <span className="text-sm">

@@ -1,268 +1,151 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, List, RefreshCw, Star, Clock } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Switch } from '@/components/ui/switch';
-
-import BusMap from '../bus/BusMap';
-import RouteCard from '../bus/RouteCard';
-import ArrivalCountdown from '../bus/ArrivalCountdown';
-import SearchBar from '../common/SearchBar';
-import PullToRefresh from '../common/PullToRefresh';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ExternalLink, Star } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { campusDate } from '@/lib/event-utils';
+import { useBusRoutes } from '@/hooks/useTransportData';
+import { transitMetadata } from '@/data/campusTransitData';
 import { tabScrollRefs } from '../common/BottomNav';
-import { useBuses, useBusRoutes } from '@/hooks/useTransportData';
-import { buildArrivalsForRoute, normalizeErrorMessage } from '@/lib/transport-utils';
-import { ErrorState, LoadingState } from '../common/DataState';
+import SearchBar from '../common/SearchBar';
+import ExternalResourceLink from '../common/ExternalResourceLink';
 
-export default function BusTab({ preferences, toggleFavorite }) {
-  const [viewMode, setViewMode] = useState('routes');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
-  const navigate = useNavigate();
-  const location = useLocation();
+export default function BusTab({ preferences, toggleFavorite, isSavingPreferences }) {
+  const { data: routes = [] } = useBusRoutes();
+  const today = campusDate();
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState('');
+  const favorites = preferences.favorite_routes || [];
+  const [favoritesOnly, setFavoritesOnly] = useState(params.get('favorites') === '1');
   const scrollRef = useRef(null);
-
-  // Register scroll ref for BottomNav same-tab scroll-to-top
+  const selectedRouteId = params.get('route');
   useEffect(() => {
     tabScrollRefs.bus = scrollRef;
     return () => {
-      if (tabScrollRefs.bus === scrollRef) delete tabScrollRefs.bus;
+      delete tabScrollRefs.bus;
     };
   }, []);
-
-  // Selected route via URL search param ?route=<id>
-  const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
-  const selectedRouteId = params.get('route');
-  const favoritesShortcut = params.get('favorites');
-
   useEffect(() => {
-    if (favoritesShortcut === '1' || favoritesShortcut === '0') {
-      setShowFavoritesOnly(favoritesShortcut === '1');
-    }
-  }, [favoritesShortcut]);
-
-  const {
-    data: routes = [],
-    isLoading: routesLoading,
-    isError: routesError,
-    error: routesErrorValue,
-    refetch: refetchRoutes,
-  } = useBusRoutes();
-  const {
-    data: buses = [],
-    isLoading: busesLoading,
-    isError: busesError,
-    error: busesErrorValue,
-    refetch: refetchBuses,
-  } = useBuses();
-
-  const selectedRoute = routes.find((r) => r.id === selectedRouteId) || null;
-  const setSelectedRoute = (route) => {
-    const nextParams = new URLSearchParams(location.search);
-    if (route) nextParams.set('route', route.id);
-    else nextParams.delete('route');
-    const nextSearch = nextParams.toString();
-    navigate(`/bus${nextSearch ? `?${nextSearch}` : ''}`, { replace: false });
-  };
-
-  // Filter routes
-  const favoriteIds = preferences?.favorite_routes || [];
-  const showDelayAlerts =
-    preferences?.notifications_enabled !== false && preferences?.bus_delay_alerts !== false;
-  const filteredRoutes = routes.filter((route) => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      String(route.name || '')
+    setFavoritesOnly(params.get('favorites') === '1');
+  }, [params]);
+  useEffect(() => {
+    if (selectedRouteId)
+      document.getElementById(selectedRouteId)?.scrollIntoView({ block: 'nearest' });
+  }, [selectedRouteId]);
+  const filtered = routes.filter(
+    (route) =>
+      `${route.name} ${route.stops.join(' ')}`
         .toLowerCase()
-        .includes(normalizedQuery) ||
-      String(route.short_name || '')
-        .toLowerCase()
-        .includes(normalizedQuery);
-    const matchesFavorite = !showFavoritesOnly || favoriteIds.includes(route.id);
-    return matchesSearch && matchesFavorite;
-  });
-
-  const toggleRouteFavorite = (routeId) => toggleFavorite('favorite_routes', routeId);
+        .includes(search.trim().toLowerCase()) &&
+      (!favoritesOnly || favorites.includes(route.id)),
+  );
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Search & Filters */}
-      <div className="px-4 py-3 space-y-3">
-        <SearchBar
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search bus routes..."
-        />
+    <div ref={scrollRef} className="h-full overflow-y-auto px-4 pt-3 pb-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-bold">Campus routes</h2>
+        <ExternalResourceLink
+          href={transitMetadata.tracking_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-h-11 items-center justify-between gap-2 rounded-xl bg-[#CEB888] px-3 py-2 text-sm font-semibold text-neutral-900"
+        >
+          Track in Flexigo <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </ExternalResourceLink>
+      </div>
 
-        <div className="flex items-center justify-between">
-          <Tabs value={viewMode} onValueChange={setViewMode}>
-            <TabsList className="bg-muted">
-              <TabsTrigger value="routes" className="gap-1.5">
-                <List className="w-4 h-4" /> Routes
-              </TabsTrigger>
-              <TabsTrigger value="map" className="gap-1.5">
-                <MapPin className="w-4 h-4" /> Map
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
+      {today >= '2026-12-03' && today <= '2027-01-10' && (
+        <ExternalResourceLink
+          className="block rounded-xl bg-[#CEB888]/20 p-3 text-sm"
+          href={transitMetadata.winter_notice_url}
+        >
+          <strong className="flex items-center gap-2">
+            Winter break <ExternalLink className="size-4" />
+          </strong>
+          Fixed routes pause Dec 19–Jan 10. On-demand rides resume Jan 10.
+        </ExternalResourceLink>
+      )}
+      <SearchBar
+        value={search}
+        onChange={setSearch}
+        placeholder="Search routes or selected stops"
+      />
+      <button
+        type="button"
+        aria-pressed={favoritesOnly}
+        onClick={() => setFavoritesOnly(!favoritesOnly)}
+        className="flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm"
+      >
+        <Star
+          className={`h-4 w-4 ${favoritesOnly ? 'fill-amber-400 text-amber-500' : ''}`}
+          aria-hidden="true"
+        />{' '}
+        Saved routes only
+      </button>
+      <p className="text-xs text-muted-foreground">
+        Fall and spring weekdays · Eastern time. Check Flexigo for holiday service and reservations.
+      </p>
+      {filtered.map((route) => (
+        <Card
+          key={route.id}
+          id={route.id}
+          className={`p-4 ${selectedRouteId === route.id ? 'ring-2 ring-[#CEB888]' : ''}`}
+        >
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <h3 className="font-semibold">{route.name}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{route.service_hours}</p>
+            </div>
+            <button
+              type="button"
+              disabled={isSavingPreferences}
+              aria-pressed={favorites.includes(route.id)}
+              aria-label={`${favorites.includes(route.id) ? 'Remove' : 'Save'} ${route.name}${favorites.includes(route.id) ? ' from favorites' : ' to favorites'}`}
+              onClick={() => toggleFavorite('favorite_routes', route.id)}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-50"
+            >
               <Star
-                className={`w-4 h-4 ${showFavoritesOnly ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`}
+                className={`h-5 w-5 ${favorites.includes(route.id) ? 'fill-amber-400 text-amber-500' : 'text-muted-foreground'}`}
+                aria-hidden="true"
               />
-              <Switch
-                checked={showFavoritesOnly}
-                onCheckedChange={setShowFavoritesOnly}
-                aria-label="Show favorite routes only"
-              />
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                refetchRoutes();
-                refetchBuses();
-              }}
-              className="text-muted-foreground"
-              aria-label="Refresh bus data"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </Button>
+            </button>
           </div>
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 px-4 pb-4 overflow-hidden">
-        {routesLoading || busesLoading ? (
-          <LoadingState message="Loading bus data…" />
-        ) : routesError || busesError ? (
-          <ErrorState
-            message={normalizeErrorMessage(
-              routesErrorValue || busesErrorValue,
-              'Unable to load bus data',
-            )}
-            onRetry={() => {
-              void refetchRoutes();
-              void refetchBuses();
-            }}
-          />
-        ) : viewMode === 'map' ? (
-          <BusMap
-            routes={routes}
-            buses={buses}
-            selectedRoute={selectedRoute}
-            showDelayAlerts={showDelayAlerts}
-          />
-        ) : (
-          <PullToRefresh
-            onRefresh={async () => {
-              await refetchRoutes();
-              await refetchBuses();
-            }}
-          >
-            <div
-              ref={scrollRef}
-              className="space-y-4 pt-2"
-              style={{ WebkitOverflowScrolling: 'touch' }}
-            >
-              {/* Selected Route Detail */}
-              <AnimatePresence mode="wait">
-                {selectedRoute && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="bg-card rounded-2xl border-2 border-border p-4"
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-white"
-                          style={{ backgroundColor: selectedRoute.color }}
-                        >
-                          {selectedRoute.short_name}
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-foreground">{selectedRoute.name}</h3>
-                          <div className="text-sm text-muted-foreground flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5" />
-                            Every {selectedRoute.frequency_minutes || '?'} min
-                          </div>
-                        </div>
-                      </div>
-                      <Button variant="outline" size="sm" onClick={() => setSelectedRoute(null)}>
-                        Close
-                      </Button>
-                    </div>
-
-                    <h4 className="font-semibold text-foreground mb-3 flex items-center gap-2">
-                      Upcoming Arrivals
-                      <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                    </h4>
-                    <ArrivalCountdown
-                      arrivals={buildArrivalsForRoute(selectedRoute, buses)}
-                      routeColor={selectedRoute.color}
-                      showDelayAlerts={showDelayAlerts}
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* Routes List */}
-              <div className="space-y-3">
-                {favoriteIds.length > 0 && !showFavoritesOnly && (
-                  <div className="mb-4">
-                    <h3 className="text-sm font-semibold text-muted-foreground mb-2 flex items-center gap-1">
-                      <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                      Favorite Routes
-                    </h3>
-                    {filteredRoutes
-                      .filter((route) => favoriteIds.includes(route.id))
-                      .map((route) => (
-                        <RouteCard
-                          key={route.id}
-                          route={route}
-                          buses={buses}
-                          isSelected={selectedRoute?.id === route.id}
-                          onSelect={setSelectedRoute}
-                          isFavorite={true}
-                          onToggleFavorite={() => toggleRouteFavorite(route.id)}
-                          showDelayAlerts={showDelayAlerts}
-                        />
-                      ))}
-                  </div>
-                )}
-
-                <h3 className="text-sm font-semibold text-muted-foreground mb-2">
-                  {showFavoritesOnly ? 'Favorite Routes' : 'All Routes'} ({filteredRoutes.length})
-                </h3>
-                {filteredRoutes.map((route) => (
-                  <RouteCard
-                    key={route.id}
-                    route={route}
-                    buses={buses}
-                    isSelected={selectedRoute?.id === route.id}
-                    onSelect={setSelectedRoute}
-                    isFavorite={favoriteIds.includes(route.id)}
-                    onToggleFavorite={() => toggleRouteFavorite(route.id)}
-                    showDelayAlerts={showDelayAlerts}
-                  />
-                ))}
-
-                {filteredRoutes.length === 0 && (
-                  <div className="text-center py-12 text-muted-foreground">
-                    <p>No routes found</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </PullToRefresh>
-        )}
-      </div>
+          <p className="mt-3 text-xs font-semibold text-muted-foreground">Selected stops</p>
+          <ul className="mt-1 list-disc pl-5 text-sm text-muted-foreground space-y-1">
+            {route.stops.map((stop) => (
+              <li key={stop}>{stop}</li>
+            ))}
+          </ul>
+        </Card>
+      ))}
+      {filtered.length === 0 && (
+        <p role="status" className="py-6 text-center text-sm text-muted-foreground">
+          No routes match. Try another search or turn off Saved routes only.
+        </p>
+      )}
+      <ExternalResourceLink
+        href={transitMetadata.source_url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-2"
+      >
+        Official routes and service notices <ExternalLink className="h-4 w-4" aria-hidden="true" />
+      </ExternalResourceLink>
+      <Card className="p-4">
+        <h3 className="font-semibold">Travel beyond campus</h3>
+        <ExternalResourceLink
+          href={transitMetadata.citybus_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-2"
+        >
+          Get the MyCityBus app <ExternalLink className="h-4 w-4" aria-hidden="true" />
+        </ExternalResourceLink>
+      </Card>
+      <p className="text-xs text-muted-foreground">
+        Route reference checked{' '}
+        <time dateTime={transitMetadata.verified_on}>{transitMetadata.verified_on}</time>. No live
+        feed is connected to Boiler Transport.
+      </p>
     </div>
   );
 }

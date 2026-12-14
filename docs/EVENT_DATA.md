@@ -1,6 +1,6 @@
 # Purdue event schedules
 
-`src/data/purdueEventsSource.js` is the generated snapshot of Purdue home schedules. `src/data/purdueEventsData.js` attaches parking guidance, and `src/lib/event-utils.js` formats and groups the records. Bus examples are separate, in `src/data/demoBusData.js`.
+`src/data/purdueEventsSource.js` is the generated snapshot of Purdue home schedules. `src/data/purdueEventsData.js` attaches parking guidance, and `src/lib/event-utils.js` formats and groups the records. Transit route reference is separate, in `src/data/campusTransitData.js`. It does not provide live arrivals.
 
 ## Record conventions
 
@@ -27,3 +27,5 @@ npm run data:events -- /absolute/path/to/schedules
 ```
 
 Review changed dates, venues, times, status, and source coverage. Verify parking guidance separately; the schedule importer does not refresh parking rules. Then run `npm run check` and `npm run ios:sync`, and inspect the Events tab, including a TBA event and expanded parking details.
+
+The December 14, 2026 check found 19 upcoming West Lafayette basketball games through March 5, 2027. The regression test covers both teams, the first three tip-offs and Northwestern Garage rules. When refreshing the season, compare those expectations with both published schedules and [Purdue event parking](https://www.purdue.edu/operations/parking/home/event-parking/) before updating the test. A successful import alone cannot detect a partial schedule.

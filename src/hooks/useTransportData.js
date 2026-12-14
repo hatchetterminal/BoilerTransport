@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { demoBuses, demoBusRoutes } from '@/data/demoBusData';
+import { campusTransitRoutes, transitMetadata } from '@/data/campusTransitData';
 import { purdueParkingLots, parkingInventoryMetadata } from '@/data/purdueParkingData';
 import { getCampusEvents, getGameDayEvents, eventsMetadata } from '@/data/purdueEventsData';
 import { transportQueryOptions } from '@/lib/transport-query';
@@ -27,14 +27,8 @@ export const useParkingLots = () =>
 
 export const useBusRoutes = () =>
   useTransportQuery({
-    key: ['busRoutes'],
-    getData: () => demoBusRoutes,
-  });
-
-export const useBuses = () =>
-  useTransportQuery({
-    key: ['buses'],
-    getData: () => demoBuses,
+    key: ['busRoutes', transitMetadata.verified_on],
+    getData: () => campusTransitRoutes,
   });
 
 export const useCampusEvents = () =>

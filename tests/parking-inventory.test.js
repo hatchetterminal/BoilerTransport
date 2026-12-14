@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import source from '../src/data/purdueParkingSource.js';
 import {
+  graduateAssignment,
   purdueParkingLots as lots,
   parkingInventoryMetadata as metadata,
 } from '../src/data/purdueParkingData.js';
@@ -40,7 +41,7 @@ test('every in-scope official parking feature is represented exactly once, inclu
   assert.equal(metadata.included_source_record_count, actual.length);
   assert.deepEqual(
     [...excluded].sort((a, b) => a - b),
-    [240, 249],
+    [240, 249, 329],
   );
   assert.ok(!lots.some((lot) => lot.name.includes('All street parking in West Lafayette')));
 });
@@ -59,7 +60,10 @@ test('only six operating garages remain, with preserved IDs and authoritative lo
   const harrison = garages.find((lot) => lot.code === 'PGH');
   assert.equal(harrison.id, 'lot-harrison-street-garage');
   assert.ok(Math.abs(harrison.longitude - -86.9176) < 0.001);
-  assert.ok(harrison.required_permits.includes('South Campus Graduate'));
+  assert.equal(
+    harrison.required_permits.includes('South Campus Graduate'),
+    graduateAssignment() === 'PGH',
+  );
   assert.ok(!harrison.required_permits.includes('Student Garage'));
   assert.match(harrison.permit_notes, /fall 2026 only/);
   const grant = garages.find((lot) => lot.code === 'PGG');
@@ -120,10 +124,7 @@ test('permit filters do not turn restricted or unclassified areas into general c
     if (code === 'FSCL') assert.ok(!lot.required_permits.includes('Residence Hall'));
     if (code === 'NPR') assert.deepEqual(lot.required_permits, []);
   }
-  assert.equal(
-    lots.find((lot) => lot.source_feature_ids.includes(310)).required_permits[0],
-    'Hawkins',
-  );
+  assert.equal(lots.find((lot) => lot.id === 'purdue-parking-310').required_permits[0], 'Hawkins');
   assert.ok(
     !getParkingCategories({ required_permits: ['Presidential Reserved'] }).includes('residential'),
   );
@@ -155,4 +156,30 @@ test('area geometry preserves street boundaries and selection independently of a
     ],
   };
   assert.ok(inGeometry(parkingAreaPoint(donut), donut));
+});
+
+test('renumbered streets and lots keep their saved IDs when GIS rows shift', () => {
+  const saved = (id) => lots.find((lot) => lot.id === `purdue-parking-${id}`);
+  assert.match(saved(327).name, /Arnold Drive.*640.2/);
+  assert.match(saved(329).name, /McCutcheon Drive/);
+  assert.equal(saved(268), undefined);
+  assert.deepEqual(saved(234).source_permit_codes, ['ABC']);
+  assert.deepEqual(saved(49).required_permits, ['Special Permit']);
+  assert.deepEqual(saved(330).required_permits, ['A', 'B']);
+  for (const id of [50, 158, 159, 160, 161])
+    assert.deepEqual(saved(id).required_permits, ['Special Permit']);
+});
+
+test('South Campus Graduate assignments switch by semester without implying winter access', () => {
+  assert.equal(graduateAssignment('2026-12-19'), 'PGH');
+  assert.equal(graduateAssignment('2026-12-20'), null);
+  assert.equal(graduateAssignment('2027-01-10'), null);
+  assert.equal(graduateAssignment('2027-01-11'), 'Discovery Park Lot 2');
+  assert.equal(graduateAssignment('2027-05-09'), null);
+  const discovery = lots.find((lot) => lot.id === 'purdue-parking-164');
+  assert.deepEqual(
+    discovery.required_permits,
+    graduateAssignment() === 'Discovery Park Lot 2' ? ['South Campus Graduate'] : [],
+  );
+  assert.match(discovery.permit_notes, /spring 2027 only/);
 });

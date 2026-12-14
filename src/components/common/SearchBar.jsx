@@ -19,7 +19,7 @@ export default function SearchBar({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="flex-1 bg-transparent text-foreground placeholder-muted-foreground outline-none text-base"
+          className="min-w-0 flex-1 bg-transparent text-foreground placeholder-muted-foreground outline-none text-base"
         />
         <AnimatePresence>
           {value && (

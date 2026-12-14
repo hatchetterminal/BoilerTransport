@@ -28,3 +28,22 @@ logs/
 *.njsproj
 *.sln
 *.sw?
+
+# Local signing material, credentials and private release notes
+*.p8
+*.p12
+*.pfx
+*.key
+*.pem
+*.mobileprovision
+*.provisionprofile
+*.jks
+*.keystore
+*.xcuserstate
+*.secrets
+.netrc
+.npmrc
+GoogleService-Info.plist
+google-services.json
+docs/APP_STORE_AUDIT_*.md
+docs/APP_STORE_METADATA.md

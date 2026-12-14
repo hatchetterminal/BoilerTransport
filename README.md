@@ -2,7 +2,7 @@
 
 A campus transportation app built with React and Vite, with a native iPhone app powered by Capacitor.
 
-Parking and event schedules are bundled reference data; bus routes and arrivals are illustrative. Favorites, appearance, permits, and alert settings are saved only on the device. There is no application backend, account system, analytics pipeline, or remote push service.
+Parking and event schedules are bundled reference data; campus transit routes are verified reference records with links to official Flexigo and CityBus tracking. No live arrival feed is connected. Favorites, a saved parking area, appearance, permits, and alert settings are saved only on the device. There is no application backend, account system, analytics pipeline, or remote push service.
 
 ## Start here
 
@@ -62,8 +62,9 @@ User support and privacy questions: [contactboilertransport@gmail.com](mailto:co
 
 - [Parking inventory](docs/PARKING_DATA.md): coverage, permit interpretation, source links, and refresh procedure.
 - [Event schedules](docs/EVENT_DATA.md): home-game records, TBA times, and schedule refresh procedure.
+- [Release audit](docs/APP_STORE_AUDIT_2026-10-29.md): verified checks, fixes, and remaining owner/device work.
 - [App Store release](docs/APP_STORE_RELEASE.md): production settings, signing, privacy, and TestFlight checks.
 
-The parking snapshot contains 294 mapped areas: 6 garages, 247 surface areas, and 41 street sections. It does not report live space availability. Events come from Purdue's published home schedules; the snapshot verification date is stored with the data. `src/data/demoBusData.js` contains sample bus records.
+The parking snapshot contains 294 mapped areas: 6 garages, 247 surface areas, and 41 street sections. It does not report live space availability. Events come from Purdue's published home schedules; the snapshot verification date is stored with the data. `src/data/campusTransitData.js` contains the transit reference checked December 14, 2026. Legacy bus prototypes are not imported into the shipped app.
 
 Preferences use the `boiler_transport_preferences` local-storage key. Compatibility cleanup for earlier local preferences remains in place so existing users keep their supported settings.

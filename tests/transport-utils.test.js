@@ -65,3 +65,20 @@ test('distance calculation returns realistic miles and rejects missing coordinat
   assert.ok(distance > 0.4 && distance < 0.5);
   assert.equal(getDistanceInMiles({ latitude: 40 }, { latitude: 41 }), null);
 });
+
+test('game-day garage advisories appear without inventing a current closure', () => {
+  const [lot] = decorateLotsForEvent([{ id: 'northwestern', code: 'PGNW' }], {
+    parking: { garage_advisories: { PGNW: 'Check game-day entry times' } },
+  });
+  assert.equal(lot.event_restricted, true);
+  assert.equal(lot.closed, false);
+  assert.equal(lot.event_notes, 'Check game-day entry times');
+  assert.equal(getAvailabilityStatus(lot), 'unknown');
+});
+
+test('missing coordinates remain unknown when sorting nearby parking', () => {
+  assert.equal(
+    getDistanceInMiles({ latitude: null, longitude: '' }, { latitude: 40, longitude: -86 }),
+    null,
+  );
+});

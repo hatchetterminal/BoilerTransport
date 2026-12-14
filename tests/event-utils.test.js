@@ -1,20 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getCampusEvents } from '../src/data/purdueEventsData.js';
+import { getCampusEvents, eventsMetadata, getGameDayEvents } from '../src/data/purdueEventsData.js';
 import { formatEventDate, formatEventTime, groupCampusEvents } from '../src/lib/event-utils.js';
 
-test('the current schedule displays dates and times without requiring end times', () => {
-  const groups = groupCampusEvents(getCampusEvents(), new Date('2026-09-08T16:00:00Z'));
-  const events = groups.flatMap((group) => group.events);
-  assert.ok(events.some((event) => event.start_time));
-  assert.ok(events.some((event) => !event.start_time));
-  assert.ok(events.every((event) => !event.end_time));
+test('the schedule has unique records and matches each imported home count', () => {
+  const events = getCampusEvents();
+  assert.ok(events.length);
+  assert.equal(new Set(events.map((event) => event.id)).size, events.length);
+  for (const schedule of eventsMetadata.schedules) {
+    assert.equal(
+      events.filter((event) => event.sport === schedule.slug).length,
+      schedule.home_count,
+    );
+  }
   for (const event of events) {
     assert.ok(formatEventDate(event.date));
+    if (event.status !== 'scheduled') continue;
     assert.ok(formatEventTime(event));
-    assert.equal(event.status, 'scheduled');
-    assert.ok(event.date >= '2026-09-08');
+    assert.ok(!event.end_time);
   }
+});
+
+test('December 2026 home games have local tip-offs and distinct garage rules', () => {
+  const groups = groupCampusEvents(getCampusEvents(), new Date('2026-12-14T12:00:00Z'));
+  const events = groups.flatMap((group) => group.events);
+  assert.equal(events.filter((event) => event.sport === 'mens-basketball').length, 10);
+  assert.equal(events.filter((event) => event.sport === 'womens-basketball').length, 9);
+  assert.deepEqual(
+    events.slice(0, 3).map((event) => [event.date, event.opponent, formatEventTime(event)]),
+    [
+      ['2026-12-21', 'Cal Baptist', '6:00 PM EST'],
+      ['2026-12-22', 'Western Michigan', '12:00 PM EST'],
+      ['2026-12-30', 'Southern California', '6:00 PM EST'],
+    ],
+  );
+  const [men] = getGameDayEvents(new Date('2026-12-21T12:00:00Z'));
+  const [women] = getGameDayEvents(new Date('2026-12-22T12:00:00Z'));
+  assert.match(men.parking.garage_advisories.PGNW, /5 p.m./);
+  assert.deepEqual(women.parking.garage_advisories, {});
+  assert.match(men.parking.rules[1], /Lot J relocations begin at 7 a.m./);
+  assert.doesNotMatch(men.parking.rules[1], /\b(AA|M)\b/);
+  assert.doesNotMatch(women.parking.rules[1], /\bY\b/);
 });
 
 test('TBA games retain their calendar date and remain in the upcoming list', () => {

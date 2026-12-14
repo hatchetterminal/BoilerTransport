@@ -1,32 +1,15 @@
+import { parkingPermitTypes as allPermits } from '@/data/purdueParkingData';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-  Building2,
-  CalendarDays,
-  CarFront,
-  CircleParking,
-  House,
-  List,
-  LocateFixed,
-  Map,
-  RotateCcw,
-  Route,
-  Star,
-  Ticket,
-} from 'lucide-react';
+import { CircleParking, List, LocateFixed, Map, SlidersHorizontal, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import ParkingMap from '../parking/ParkingMap';
 import ParkingListItem from '../parking/ParkingListItem';
 import LotDetailSheet from '../parking/LotDetailSheet';
+import SavedParking from '../parking/SavedParking';
 import SearchBar from '../common/SearchBar';
 import { tabScrollRefs } from '../common/BottomNav';
 import { ErrorState, LoadingState } from '../common/DataState';
@@ -36,22 +19,37 @@ import {
   PARKING_CATEGORY_OPTIONS,
   PARKING_SORT_OPTIONS,
   filterParkingLots,
-  getParkingCategories,
   sortParkingLots,
 } from '@/lib/parking-utils';
 import { getCurrentCoordinates } from '@/lib/native-platform';
 
-const CATEGORY_ICONS = Object.freeze({
-  all: CarFront,
-  garage: Building2,
-  surface: CircleParking,
-  street: Route,
-  visitor: Ticket,
-  residential: House,
-  event: CalendarDays,
-});
+function ParkingSelect({ label, value, onChange, options }) {
+  return (
+    <label className="grid gap-1 text-sm font-medium">
+      {label}
+      <select
+        className="h-11 w-full rounded-xl border bg-background px-3 text-base"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
-export default function ParkingTab({ eventMode, activeEvent, preferences, toggleFavorite }) {
+export default function ParkingTab({
+  eventMode,
+  activeEvent,
+  preferences,
+  toggleFavorite,
+  updatePreferences,
+  isSavingPreferences,
+}) {
   const [viewMode, setViewMode] = useState('map');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -87,14 +85,6 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
   const selectedLot = lotsWithEventStatus.find((lot) => lot.id === selectedLotId) || null;
   const favoriteIds = useMemo(() => preferences?.favorite_lots || [], [preferences?.favorite_lots]);
 
-  const allPermits = useMemo(
-    () =>
-      [...new Set(lots.flatMap((lot) => lot.required_permits || []))].sort((a, b) =>
-        a.localeCompare(b),
-      ),
-    [lots],
-  );
-
   useEffect(() => {
     if (favoritesShortcut === '1' || favoritesShortcut === '0') {
       setFavoritesOnly(favoritesShortcut === '1');
@@ -125,20 +115,7 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
       setPermitFilter(preferences.default_permit);
       appliedDefaultPermit.current = true;
     }
-  }, [allPermits, isLoading, permitShortcut, preferences?.default_permit]);
-
-  const categoryCounts = useMemo(
-    () =>
-      Object.fromEntries(
-        PARKING_CATEGORY_OPTIONS.map(({ value }) => [
-          value,
-          value === 'all'
-            ? lotsWithEventStatus.length
-            : lotsWithEventStatus.filter((lot) => getParkingCategories(lot).includes(value)).length,
-        ]),
-      ),
-    [lotsWithEventStatus],
-  );
+  }, [isLoading, permitShortcut, preferences?.default_permit]);
 
   const visibleLots = useMemo(() => {
     const matching = filterParkingLots(lotsWithEventStatus, {
@@ -189,11 +166,10 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
       const coordinates = await getCurrentCoordinates();
       setUserLocation(coordinates);
       setSortBy('distance');
+      setViewMode('list');
       toast.success('Showing the nearest parking first');
-      return true;
     } catch (locationError) {
       toast.error(locationError?.message || 'Your location could not be determined');
-      return false;
     } finally {
       setIsLocating(false);
     }
@@ -207,167 +183,127 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
     setSortBy(value);
   };
 
-  const toggleNearby = () => {
-    if (!userLocation) {
-      void findNearbyParking();
-      return;
-    }
-    setUserLocation(null);
-    if (sortBy === 'distance') setSortBy('recommended');
-  };
-
   const clearFilters = () => {
     setSearchQuery('');
     setCategoryFilter('all');
     setPermitFilter('all');
     setFavoritesOnly(false);
+    setUserLocation(null);
     setSortBy('recommended');
   };
 
-  const activeFilterCount =
-    Number(Boolean(searchQuery.trim())) +
-    Number(categoryFilter !== 'all') +
-    Number(permitFilter !== 'all') +
-    Number(favoritesOnly);
-  const sortLabel =
-    PARKING_SORT_OPTIONS.find((option) => option.value === sortBy)?.label || 'Recommended';
+  const activeFilters = [
+    categoryFilter !== 'all' &&
+      PARKING_CATEGORY_OPTIONS.find((o) => o.value === categoryFilter)?.label,
+    permitFilter !== 'all' && permitFilter,
+    favoritesOnly && 'Favorites',
+    sortBy !== 'recommended' && PARKING_SORT_OPTIONS.find((o) => o.value === sortBy)?.label,
+  ].filter(Boolean);
+  const filtered = Boolean(searchQuery.trim() || activeFilters.length);
+  const count = visibleLots.length + (visibleLots.length === 1 ? ' area' : ' areas');
 
   return (
-    <div className="flex h-full min-h-[500px] flex-col">
-      <section className="space-y-3 px-4 pb-3 pt-2" aria-label="Parking search and filters">
-        <SearchBar
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search lots, garages, streets, or permits"
-        />
-
-        <div
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
-          role="group"
-          aria-label="Parking type"
-        >
-          {PARKING_CATEGORY_OPTIONS.map(({ value, label }) => {
-            const Icon = CATEGORY_ICONS[value];
-            const isActive = categoryFilter === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setCategoryFilter(value)}
-                className={`flex h-9 flex-shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors ${
-                  isActive
-                    ? 'border-gray-900 dark:border-[#CEB888] bg-gray-900 text-white'
-                    : 'border-border bg-card text-muted-foreground hover:border-border'
-                }`}
+    <div className="flex h-full flex-col">
+      <SavedParking
+        saved={preferences.parked_lot}
+        lots={lotsWithEventStatus}
+        onSelect={setSelectedLot}
+        onClear={() => updatePreferences({ parked_lot: null }, 'Saved parking area cleared')}
+        disabled={isSavingPreferences}
+      />
+      <section className="space-y-2 px-4 py-2" aria-label="Parking search and filters">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchBar value={searchQuery} onChange={setSearchQuery} placeholder="Search parking" />
+          </div>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button
+                variant={activeFilters.length ? 'default' : 'outline'}
+                className="h-12 rounded-2xl px-3"
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                {label}
-                <span className={isActive ? 'text-gray-300' : 'text-muted-foreground'}>
-                  {categoryCounts[value]}
-                </span>
-              </button>
-            );
-          })}
+                <SlidersHorizontal aria-hidden="true" /> Filters
+                {activeFilters.length ? ' (' + activeFilters.length + ')' : ''}
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              side="bottom"
+              aria-describedby={undefined}
+              className="z-[2100] max-h-[90dvh] space-y-4 overflow-y-auto rounded-t-3xl bg-card p-5 pb-[calc(env(safe-area-inset-bottom)+20px)]"
+            >
+              <SheetTitle>Parking filters</SheetTitle>
+              <ParkingSelect
+                label="Parking type"
+                value={categoryFilter}
+                onChange={setCategoryFilter}
+                options={PARKING_CATEGORY_OPTIONS}
+              />
+              <ParkingSelect
+                label="Permit"
+                value={permitFilter}
+                onChange={setPermitFilter}
+                options={[
+                  { value: 'all', label: 'Any permit' },
+                  ...allPermits.map((value) => ({ value, label: value })),
+                ]}
+              />
+              <ParkingSelect
+                label="List order"
+                value={sortBy}
+                onChange={handleSortChange}
+                options={PARKING_SORT_OPTIONS}
+              />
+              <Button
+                variant="outline"
+                className="h-11 w-full justify-start rounded-xl"
+                aria-pressed={favoritesOnly}
+                onClick={() => setFavoritesOnly(!favoritesOnly)}
+              >
+                <Star className={favoritesOnly ? 'fill-amber-400 text-amber-600' : ''} /> Favorites
+                only
+              </Button>
+              <div className="flex gap-3">
+                <Button variant="ghost" className="h-12" onClick={clearFilters}>
+                  Reset
+                </Button>
+                <SheetClose asChild>
+                  <Button className="h-12 flex-1 rounded-xl">Show {count}</Button>
+                </SheetClose>
+              </div>
+            </SheetContent>
+          </Sheet>
         </div>
-
         <div className="flex items-center justify-between gap-2">
           <Tabs value={viewMode} onValueChange={setViewMode}>
-            <TabsList className="h-9 bg-muted p-1">
-              <TabsTrigger value="map" className="h-7 gap-1.5 px-3 text-xs">
-                <Map className="h-3.5 w-3.5" aria-hidden="true" /> Map
+            <TabsList className="h-11 rounded-xl p-1">
+              <TabsTrigger value="map" className="h-9 gap-1.5 rounded-lg px-3 text-xs">
+                <Map className="h-4 w-4" aria-hidden="true" /> Map
               </TabsTrigger>
-              <TabsTrigger value="list" className="h-7 gap-1.5 px-3 text-xs">
-                <List className="h-3.5 w-3.5" aria-hidden="true" /> List
+              <TabsTrigger value="list" className="h-9 gap-1.5 rounded-lg px-3 text-xs">
+                <List className="h-4 w-4" aria-hidden="true" /> List
               </TabsTrigger>
             </TabsList>
           </Tabs>
-
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant={favoritesOnly ? 'secondary' : 'outline'}
-              size="sm"
-              className="h-9 gap-1.5 px-2.5"
-              onClick={() => setFavoritesOnly((value) => !value)}
-              aria-pressed={favoritesOnly}
-              aria-label="Show favorite parking only"
-            >
-              <Star className={`h-4 w-4 ${favoritesOnly ? 'fill-amber-400 text-amber-500' : ''}`} />
-              <span className="hidden sm:inline">Favorites</span>
-            </Button>
-            <Button
-              type="button"
-              variant={userLocation ? 'secondary' : 'outline'}
-              size="sm"
-              className="h-9 gap-1.5 px-2.5"
-              onClick={toggleNearby}
-              disabled={isLocating}
-              aria-pressed={Boolean(userLocation)}
-            >
-              <LocateFixed
-                className={`h-4 w-4 ${isLocating ? 'animate-pulse' : ''}`}
-                aria-hidden="true"
-              />
-              <span>{userLocation ? 'Nearby on' : 'Near me'}</span>
-            </Button>
-          </div>
+          <Button
+            variant="ghost"
+            className="h-11 rounded-xl px-2 text-sm"
+            onClick={findNearbyParking}
+            disabled={isLocating}
+          >
+            <LocateFixed className={isLocating ? 'animate-pulse' : ''} aria-hidden="true" />
+            Near me
+          </Button>
         </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <Select value={permitFilter} onValueChange={setPermitFilter}>
-            <SelectTrigger
-              className="h-9 rounded-xl border-border bg-card text-xs"
-              aria-label="Filter by permit"
-            >
-              <SelectValue placeholder="Any permit" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Any permit</SelectItem>
-              {allPermits.map((permit) => (
-                <SelectItem key={permit} value={permit}>
-                  {permit}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={sortBy} onValueChange={handleSortChange}>
-            <SelectTrigger
-              className="h-9 rounded-xl border-border bg-card text-xs"
-              aria-label="Sort parking"
-            >
-              <SelectValue placeholder="Sort parking" />
-            </SelectTrigger>
-            <SelectContent>
-              {PARKING_SORT_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex min-h-6 items-center justify-between gap-3 text-xs text-muted-foreground">
-          <span>
-            <strong className="font-semibold text-foreground">{visibleLots.length}</strong> of{' '}
-            {lotsWithEventStatus.length} places · {sortLabel}
-          </span>
-          {activeFilterCount > 0 && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="flex items-center gap-1 font-semibold text-foreground hover:text-foreground"
-            >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              Clear {activeFilterCount}
+        {filtered && (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span>{[count, ...activeFilters].join(' · ')}</span>
+            <button className="p-2 font-semibold underline" onClick={clearFilters}>
+              Clear
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </section>
-
-      <div className="min-h-0 flex-1 px-4 pb-4">
+      <div className="min-h-[200px] flex-1 px-4 pb-2">
         {isLoading ? (
           <LoadingState message="Loading parking data…" />
         ) : isError ? (
@@ -393,6 +329,7 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
           </div>
         ) : viewMode === 'map' ? (
           <ParkingMap
+            campusView={visibleLots.length === lotsWithEventStatus.length && !userLocation}
             lots={visibleLots}
             selectedLot={selectedLot}
             onSelectLot={setSelectedLot}
@@ -406,6 +343,9 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
             className="h-full space-y-2.5 overflow-y-auto pb-3"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
+            <p className="pb-1 text-xs text-muted-foreground">
+              {!filtered && count + ' · '}No live space counts
+            </p>
             {visibleLots.map((lot) => (
               <ParkingListItem
                 key={lot.id}
@@ -426,6 +366,14 @@ export default function ParkingTab({ eventMode, activeEvent, preferences, toggle
         onClose={() => setSelectedLot(null)}
         isFavorite={favoriteIds.includes(selectedLot?.id)}
         onToggleFavorite={toggleLotFavorite}
+        isSavingPreferences={isSavingPreferences}
+        isParkedHere={preferences.parked_lot?.lot_id === selectedLot?.id}
+        onParkHere={() =>
+          updatePreferences(
+            { parked_lot: { lot_id: selectedLot.id, saved_at: new Date().toISOString() } },
+            'Parking area saved on this device',
+          )
+        }
         eventMode={eventMode}
       />
     </div>
